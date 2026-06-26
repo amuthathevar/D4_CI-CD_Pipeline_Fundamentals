@@ -1,0 +1,83 @@
+# This is the name of our workflow. GitHub displays this in the Actions tab.
+name: CI/CD Pipeline Fundamentals
+
+# Controls when the workflow will run.
+on:
+  # Triggers the workflow on push events to the 'main' branch
+  push:
+    branches: [ "main" ]
+  # Triggers the workflow on pull request events to the 'main' branch
+  pull_request:
+    branches: [ "main" ]
+  # Allows you to run this workflow manually from the Actions tab on GitHub
+  workflow_dispatch:
+
+# A workflow run is made up of one or more 'jobs' that can run sequentially or in parallel.
+jobs:
+  # Job 1: Build, Lint, and Test (Continuous Integration - CI)
+  build-and-test:
+    # The type of runner (virtual machine) that the job will run on.
+    # 'ubuntu-latest' runs on a clean, cloud-hosted Linux machine provided by GitHub.
+    runs-on: ubuntu-latest
+
+    # Steps represent a sequence of tasks that will be executed as part of the job.
+    steps:
+      # Step 1: Check out your repository under $GITHUB_WORKSPACE, so the runner can access the code.
+      # 'v4' refers to version 4 of this official GitHub Action.
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      # Step 2: Set up a Python environment on the runner.
+      # This ensures we have the correct Python version installed.
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      # Step 3: Install dependencies listed in requirements.txt.
+      # We upgrade pip first to ensure we have the latest version.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # Step 4: Run the linter (flake8) to check for code style issues.
+      # Linting checks if our code follows PEP 8 standards (indentation, length, spacing, etc.).
+      # If any syntax errors or style violations are found, the pipeline fails here!
+      - name: Run Linting check (flake8)
+        run: |
+          # Stop the build if there are Python syntax errors or undefined names
+          flake8 src/ tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          # exit-zero treats all style warnings as warnings. The GitHub editor is 127 chars wide
+          flake8 src/ tests/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+      # Step 5: Run unit tests using pytest.
+      # If any unit tests fail, the pipeline fails, blocking any buggy code from proceeding.
+      - name: Run Unit Tests (pytest)
+        run: |
+          pytest tests/
+
+  # Job 2: Deploy Application (Continuous Deployment - CD)
+  # In a real pipeline, this job would deploy code to a cloud host (AWS, Azure, Heroku, etc.).
+  deploy:
+    name: Continuous Deployment
+    # We only run deployment if the 'build-and-test' job completes successfully.
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    # Crucial CD rule: We only want to deploy if we are pushing to the 'main' branch.
+    # We do NOT want to deploy if the workflow was triggered by a Pull Request.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Simulate Deployment
+        run: |
+          echo "=========================================================="
+          echo "🚀 Starting Continuous Deployment..."
+          echo "📦 Packaging python application..."
+          echo "🌐 Connecting to production server..."
+          echo "✅ Application successfully deployed!"
+          echo "=========================================================="
